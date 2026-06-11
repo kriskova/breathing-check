@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Légzésfigyelő</title>
+<meta name="description" content="Alvási légzésszám mérése kutyádnak">
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    justify-content: center;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  main {
+    width: 100%;
+    max-width: 480px;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    padding: max(env(safe-area-inset-top), 20px) 20px max(env(safe-area-inset-bottom), 20px);
+  }
+  section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    text-align: center;
+  }
+  section[hidden] { display: none; }
+  h1 { font-size: 1.6rem; font-weight: 700; }
+  .subtitle { color: var(--muted); font-size: 1rem; line-height: 1.5; }
+  .hint { color: var(--muted); font-size: 0.85rem; line-height: 1.5; max-width: 32ch; }
+  button {
+    font-family: inherit;
+    font-size: 1rem;
+    border: none;
+    border-radius: 16px;
+    cursor: pointer;
+    color: var(--text);
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #082f49;
+    font-size: 1.25rem;
+    font-weight: 700;
+    padding: 20px 40px;
+    border-radius: 20px;
+  }
+  .btn-primary:active { transform: scale(0.97); }
+  .btn-secondary {
+    background: var(--card);
+    padding: 14px 24px;
+    font-weight: 600;
+  }
+  .btn-secondary:active { transform: scale(0.97); }
+  .btn-secondary:disabled { opacity: 0.4; cursor: default; }
+
+  /* measuring screen */
+  #live-stats { display: flex; flex-direction: column; gap: 4px; min-height: 96px; justify-content: flex-end; }
+  #live-rate { font-size: 3.5rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  #live-rate small { font-size: 1rem; font-weight: 600; color: var(--muted); }
+  #live-meta { color: var(--muted); font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+  #tap-btn {
+    width: 100%;
+    flex: 1;
+    min-height: 280px;
+    max-height: 420px;
+    background: var(--card);
+    border: 2px solid #334155;
+    border-radius: 28px;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--text);
+    transition: background 0.08s;
+  }
+  #tap-btn.pulse { background: #2c4160; border-color: var(--accent); }
+  .btn-row { display: flex; gap: 12px; width: 100%; }
+  .btn-row button { flex: 1; }
+
+  /* result screen */
+  #verdict-card {
+    width: 100%;
+    border-radius: 24px;
+    padding: 32px 24px;
+    background: var(--card);
+    border: 2px solid var(--verdict-color, var(--card));
+  }
+  #result-rate { font-size: 4.5rem; font-weight: 800; line-height: 1; color: var(--verdict-color, var(--text)); font-variant-numeric: tabular-nums; }
+  #result-unit { color: var(--muted); font-weight: 600; }
+  #result-verdict { font-size: 1.2rem; font-weight: 700; margin-top: 12px; color: var(--verdict-color, var(--text)); }
+  #result-detail { color: var(--muted); font-size: 0.95rem; margin-top: 8px; }
+  #result-warning { color: var(--amber); font-size: 0.85rem; margin-top: 12px; }
+  #result-warning:empty { display: none; }
+
+  /* scale bar */
+  #scale { width: 100%; margin-top: 20px; }
+  #scale-bar {
+    position: relative;
+    height: 10px;
+    border-radius: 5px;
+    background: linear-gradient(to right,
+      var(--green) 0%, var(--green) 58%,
+      var(--amber) 62%, var(--amber) 78%,
+      var(--red) 82%, var(--red) 100%);
+  }
+  #scale-marker {
+    position: absolute;
+    top: -5px;
+    width: 4px;
+    height: 20px;
+    border-radius: 2px;
+    background: var(--text);
+    transform: translateX(-50%);
+  }
+  #scale-labels {
+    position: relative;
+    height: 1em;
+    color: var(--muted);
+    font-size: 0.75rem;
+    margin-top: 6px;
+  }
+  #scale-labels span { position: absolute; transform: translateX(-50%); }
+  #scale-labels span:nth-child(1) { left: 0; transform: none; }
+  #scale-labels span:nth-child(2) { left: 60%; }
+  #scale-labels span:nth-child(3) { left: 80%; }
+  #scale-labels span:nth-child(4) { left: auto; right: 0; transform: none; }
+  .disclaimer {
+    color: var(--muted);
+    font-size: 0.75rem;
+    line-height: 1.5;
+    max-width: 38ch;
+  }
+</style>
+</head>
+<body>
+<main>
+
+  <section id="screen-ready">
+    <h1>🐾 Légzésfigyelő</h1>
+    <p class="subtitle">Alvási légzésszám mérése kutyádnak</p>
+    <button class="btn-primary" id="start-btn">Mérés indítása</button>
+    <p class="hint">Akkor mérj, amikor a kutyád alszik vagy teljesen nyugalomban van.</p>
+    <p class="disclaimer">Ez az alkalmazás csak megfigyelést segítő eszköz, nem helyettesíti az állatorvosi vizsgálatot.</p>
+  </section>
+
+  <section id="screen-measure" hidden>
+    <div id="live-stats">
+      <div id="live-rate">–<small> légzés/perc</small></div>
+      <div id="live-meta">0 légzés · 0:00</div>
+    </div>
+    <button id="tap-btn">Koppints minden belégzésnél</button>
+    <p class="hint">Legalább 10–15 légzést rögzíts a megbízható eredményhez.</p>
+    <div class="btn-row">
+      <button class="btn-secondary" id="undo-btn" disabled>Visszavonás</button>
+      <button class="btn-secondary" id="finish-btn" disabled>Befejezés</button>
+    </div>
+  </section>
+
+  <section id="screen-result" hidden>
+    <h1>Eredmény</h1>
+    <div id="verdict-card">
+      <div><span id="result-rate">–</span> <span id="result-unit">légzés/perc</span></div>
+      <div id="result-verdict"></div>
+      <div id="result-detail"></div>
+      <div id="result-warning"></div>
+      <div id="scale">
+        <div id="scale-bar"><div id="scale-marker"></div></div>
+        <div id="scale-labels"><span>0</span><span>30</span><span>40</span><span>50+</span></div>
+      </div>
+    </div>
+    <button class="btn-primary" id="again-btn">Új mérés</button>
+    <p class="disclaimer">Normál alvási légzésszám kutyáknál: 30 alatt percenként. 40 felett javasolt állatorvoshoz fordulni.</p>
+  </section>
+
+</main>
+<script>
+(() => {
+  const MIN_INTERVAL_MS = 400;   // faster taps than this are treated as accidental double-touches
+  const LIVE_WINDOW = 10;        // live rate uses the median of the last N intervals
+
+  const $ = id => document.getElementById(id);
+  const screens = { ready: $('screen-ready'), measure: $('screen-measure'), result: $('screen-result') };
+
+  let taps = [];
+  let startedAt = 0;
+  let timerId = null;
+  let wakeLock = null;
+
+  function show(name) {
+    for (const key in screens) screens[key].hidden = key !== name;
+  }
+
+  function median(arr) {
+    const s = [...arr].sort((a, b) => a - b);
+    const m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+
+  function intervalsOf(times) {
+    const out = [];
+    for (let i = 1; i < times.length; i++) out.push(times[i] - times[i - 1]);
+    return out;
+  }
+
+  function rateFrom(intervals) {
+    return 60000 / median(intervals);
+  }
+
+  function formatDuration(ms) {
+    const total = Math.round(ms / 1000);
+    return Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0');
+  }
+
+  async function acquireWakeLock() {
+    try {
+      if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+    } catch { /* not critical, the app works without it */ }
+  }
+
+  function releaseWakeLock() {
+    if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !screens.measure.hidden) acquireWakeLock();
+  });
+
+  function updateLive() {
+    const iv = intervalsOf(taps);
+    $('live-rate').innerHTML = (taps.length >= 3 ? Math.round(rateFrom(iv.slice(-LIVE_WINDOW))) : '–')
+      + '<small> légzés/perc</small>';
+    $('live-meta').textContent = taps.length + ' légzés · ' + formatDuration(Date.now() - startedAt);
+    $('undo-btn').disabled = taps.length === 0;
+    $('finish-btn').disabled = taps.length < 2;
+  }
+
+  function startMeasuring() {
+    taps = [];
+    startedAt = Date.now();
+    show('measure');
+    updateLive();
+    timerId = setInterval(updateLive, 250);
+    acquireWakeLock();
+  }
+
+  function registerTap() {
+    const now = Date.now();
+    if (taps.length && now - taps[taps.length - 1] < MIN_INTERVAL_MS) return;
+    taps.push(now);
+    if (navigator.vibrate) navigator.vibrate(15);
+    const btn = $('tap-btn');
+    btn.classList.add('pulse');
+    setTimeout(() => btn.classList.remove('pulse'), 120);
+    updateLive();
+  }
+
+  function finishMeasuring() {
+    clearInterval(timerId);
+    releaseWakeLock();
+
+    const iv = intervalsOf(taps);
+    const rate = Math.round(rateFrom(iv));
+
+    let color, verdict;
+    if (rate < 30)      { color = 'var(--green)'; verdict = 'Normális'; }
+    else if (rate <= 40) { color = 'var(--amber)'; verdict = 'Emelkedett – tartsd szemmel'; }
+    else                { color = 'var(--red)';   verdict = 'Magas – fordulj állatorvoshoz'; }
+
+    $('verdict-card').style.setProperty('--verdict-color', color);
+    $('result-rate').textContent = rate;
+    $('result-verdict').textContent = verdict;
+    $('result-detail').textContent = taps.length + ' légzés · ' + formatDuration(taps[taps.length - 1] - taps[0]);
+    $('result-warning').textContent = taps.length < 10
+      ? 'Kevés légzésből számolva – az eredmény pontatlan lehet.' : '';
+    $('scale-marker').style.left = Math.min(rate / 50 * 100, 100) + '%';
+    show('result');
+  }
+
+  $('start-btn').addEventListener('click', startMeasuring);
+  $('again-btn').addEventListener('click', startMeasuring);
+  $('tap-btn').addEventListener('pointerdown', registerTap);
+  $('undo-btn').addEventListener('click', () => { taps.pop(); updateLive(); });
+  $('finish-btn').addEventListener('click', finishMeasuring);
+})();
+</script>
+</body>
+</html>

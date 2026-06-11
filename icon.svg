@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#0f172a"/>
+  <!-- paw: main pad + four toes -->
+  <ellipse cx="256" cy="312" rx="84" ry="68" fill="#38bdf8"/>
+  <ellipse cx="160" cy="232" rx="34" ry="44" fill="#38bdf8" transform="rotate(-20 160 232)"/>
+  <ellipse cx="224" cy="184" rx="34" ry="46" fill="#38bdf8" transform="rotate(-7 224 184)"/>
+  <ellipse cx="288" cy="184" rx="34" ry="46" fill="#38bdf8" transform="rotate(7 288 184)"/>
+  <ellipse cx="352" cy="232" rx="34" ry="44" fill="#38bdf8" transform="rotate(20 352 232)"/>
+  <!-- breath wave -->
+  <path d="M96 428 Q136 388 176 428 T256 428 T336 428 T416 428"
+        fill="none" stroke="#e2e8f0" stroke-width="18" stroke-linecap="round"/>
+</svg>
